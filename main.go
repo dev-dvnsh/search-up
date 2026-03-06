@@ -7,6 +7,8 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -22,7 +24,8 @@ func inputHandler(input []string, separator string) string {
 func urlBuilder(topic []string) string {
 	parsedTopic := inputHandler(topic, "+")
 	// return "https://api.duckduckgo.com/?q=" + parsedTopic + "&format=json&no_redirect=1"
-	return "https://en.wikipedia.org/w/api.php?action=opensearch&search=" + parsedTopic + "&limit=5&format=json"
+	// return "https://en.wikipedia.org/w/api.php?action=opensearch&search=" + parsedTopic + "&limit=5&format=json"
+	return "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + parsedTopic + "&srlimit=50&format=json"
 }
 
 func searchHandler(url string) string {
@@ -46,6 +49,31 @@ func searchHandler(url string) string {
 	return string(body)
 }
 
+type SearchResult struct {
+	Title   string `json:"title"`
+	Snippet string `json:"snippet"`
+	PageID  int    `json:"pageid"`
+}
+
+type Query struct {
+	Search []SearchResult `json:"search"`
+}
+
+type WikiResponse struct {
+	Query Query `json:"query"`
+}
+
+func fetchResults(URLforAPI string) []SearchResult {
+	jsonData := searchHandler(URLforAPI)
+	var wikiRes WikiResponse
+	err := json.Unmarshal([]byte(jsonData), &wikiRes)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	return wikiRes.Query.Search
+}
+
 func main() {
 	// fmt.Println(os.Args)
 	input := os.Args[1:]
@@ -56,32 +84,17 @@ func main() {
 		parsedURLForAPI := urlBuilder(input)
 		fmt.Println("Researching:", topic)
 		// fmt.Println(urlBuilder(input))
-		jsonData := searchHandler(parsedURLForAPI)
-		var wikiData []any
-		err := json.Unmarshal([]byte(jsonData), &wikiData)
-		if err != nil {
-			log.Fatal(err)
-		}
-		var results []Result
-		titles := wikiData[1].([]any)
-		urls := wikiData[3].([]any)
-		fmt.Println(jsonData)
-		for i := range titles {
 
-			title := titles[i].(string)
-			url := urls[i].(string)
+		queryRes := fetchResults(parsedURLForAPI)
 
-			results = append(results, Result{
-				Title: title,
-				URL:   url,
-			})
+		re := regexp.MustCompile(`<.*?>`)
+		for i, value := range queryRes {
+			cleanTitle := re.ReplaceAllString(value.Title, "")
+			cleanSnippet := re.ReplaceAllString(value.Snippet, "")
+			baseURLforID := "https://en.wikipedia.org/?curid="
+			actualArticleURL := baseURLforID + strconv.Itoa(value.PageID)
+			fmt.Printf("%d. %s\n%s\n%s\n\n", i+1, cleanTitle, actualArticleURL, cleanSnippet)
 		}
-		for _, r := range results {
-			fmt.Println(r.Title)
-			fmt.Println(r.URL)
-			fmt.Println()
-		}
-		return
 	} else {
 		fmt.Println("Please enter a topic!")
 		fmt.Println("Usage:\n    searchup your topic")
