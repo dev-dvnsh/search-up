@@ -88,12 +88,21 @@ func main() {
 		queryRes := fetchResults(parsedURLForAPI)
 
 		re := regexp.MustCompile(`<.*?>`)
+		pageSize := 10
+		currentIndex := 0
 		for i, value := range queryRes {
 			cleanTitle := re.ReplaceAllString(value.Title, "")
 			cleanSnippet := re.ReplaceAllString(value.Snippet, "")
 			baseURLforID := "https://en.wikipedia.org/?curid="
 			actualArticleURL := baseURLforID + strconv.Itoa(value.PageID)
 			fmt.Printf("%d. %s\n%s\n%s\n\n", i+1, cleanTitle, actualArticleURL, cleanSnippet)
+			var input string
+			fmt.Scanln(&input)
+			choice := input[0]
+			choice := strings.ToLower(string(input[0]))
+			switch choice {
+			case 'n':
+			}
 		}
 	} else {
 		fmt.Println("Please enter a topic!")
